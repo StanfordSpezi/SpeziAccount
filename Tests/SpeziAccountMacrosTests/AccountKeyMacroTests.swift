@@ -182,18 +182,54 @@ struct AccountKeyMacroTests {
     }
 
     @Test
-    func testNotMatchingTypes() {
+    func accountKeyArrayType() {
         assertMacroExpansion(
             """
             extension AccountDetails {
-                @AccountKey(name: "Account Id", category: .credentials, as: Int.self)
-                var accountId: String
+                @AccountKey(name: "Address", category: .personalDetails, as: [String].self)
+                var address: [String]?
             }
             """,
             expandedSource:
             """
             extension AccountDetails {
-                var accountId: String {
+                var address: [String]? {
+                    get {
+                        self[__Key_address.self]
+                    }
+                    set {
+                        self[__Key_address.self] = newValue
+                    }
+                }
+
+                struct __Key_address: AccountKey {
+                    typealias Value = [String]
+
+                    static let name: LocalizedStringResource = "Address"
+                    static let identifier: String = "address"
+                    static let category: AccountKeyCategory = .personalDetails
+                    static let options: AccountKeyOptions = .default
+                }
+            }
+            """,
+            macroSpecs: testMacrosSpecs,
+            failureHandler: { Issue.record("\($0.message)") }
+        )
+    }
+
+    @Test(arguments: [("Int", "String"), ("[Int]", "[String]")])
+    func testNotMatchingTypes(argumentType: String, propertyType: String) {
+        assertMacroExpansion(
+            """
+            extension AccountDetails {
+                @AccountKey(name: "Account Id", category: .credentials, as: \(argumentType).self)
+                var accountId: \(propertyType)
+            }
+            """,
+            expandedSource:
+            """
+            extension AccountDetails {
+                var accountId: \(propertyType) {
                     get {
                         self[__Key_accountId.self]
                     }
@@ -204,7 +240,11 @@ struct AccountKeyMacroTests {
             }
             """,
             diagnostics: [
-                DiagnosticSpec(message: "Value type 'Int' is expected to match the property binding type annotation 'String'", line: 2, column: 65)
+                DiagnosticSpec(
+                    message: "Value type '\(argumentType)' is expected to match the property binding type annotation '\(propertyType)'",
+                    line: 2,
+                    column: 65
+                )
             ],
             macroSpecs: testMacrosSpecs,
             failureHandler: { Issue.record("\($0.message)") }
