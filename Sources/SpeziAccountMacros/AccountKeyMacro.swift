@@ -351,20 +351,15 @@ extension AccountKeyMacro: PeerMacro {
 
 
 extension LabeledExprSyntax {
-    func metaTypeTypeNameArgument(name: String) throws -> any ExprSyntaxProtocol {
+    func metaTypeTypeNameArgument(name: String) throws -> ExprSyntax {
         guard let valueTypeExpression = expression.as(MemberAccessExprSyntax.self),
               valueTypeExpression.declName.baseName.tokenKind == .keyword(.`self`),
-              let base = valueTypeExpression.base else {
+              let base = valueTypeExpression.base,
+              base.is(MemberAccessExprSyntax.self) || base.is(DeclReferenceExprSyntax.self) || base.is(ArrayExprSyntax.self) else {
             throw DiagnosticsError(syntax: self, message: "'@AccountKey' failed to parse the meta type expression in argument '\(name)'", id: .invalidSyntax)
         }
 
-        if let nestedMemberAccess = base.as(MemberAccessExprSyntax.self) {
-            return nestedMemberAccess
-        } else if let valueTypeName = base.as(DeclReferenceExprSyntax.self) {
-            return valueTypeName
-        } else {
-            throw DiagnosticsError(syntax: self, message: "'@AccountKey' failed to parse the meta type expression in argument '\(name)'", id: .invalidSyntax)
-        }
+        return base
     }
 }
 
